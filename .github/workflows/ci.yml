@@ -48,7 +48,7 @@ jobs:
         run: /usr/bin/python3 -m unittest discover -s tests -p 'test_*.py' -v
 
       - name: Audit GitHub Actions security
-        uses: zizmorcore/zizmor-action@53290badfa369cb0bf7ad16342cb62c2fa47ac7b # v0.8.0
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           advanced-security: false
           annotations: true
@@ -102,7 +102,7 @@ jobs:
           cp .artifact-bundle/amd64/Cargo.lock crate-inventory/Cargo.lock
 
       - name: Generate the crate inventory with Syft
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           path: crate-inventory
           format: spdx-json
@@ -116,7 +116,7 @@ jobs:
       # schedule. The triage policy is a roadmap item; visibility comes first.
       - name: Record crate vulnerability findings
         continue-on-error: true
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           sbom: lakekeeper-crates.spdx.json
           output-format: json
@@ -298,7 +298,7 @@ jobs:
           severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
 
       - name: Generate SPDX SBOM with Syft
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: ${{ env.TEST_IMAGE }}
           format: spdx-json
@@ -309,7 +309,7 @@ jobs:
 
       # Scanners must succeed; the gate below evaluates their unfiltered reports.
       - name: Record Grype SARIF
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           sbom: ${{ env.SBOM_FILE }}
           output-format: sarif
@@ -322,7 +322,7 @@ jobs:
 
       - name: Record all Grype findings
         if: ${{ always() && hashFiles(env.SBOM_FILE) != '' }}
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           sbom: ${{ env.SBOM_FILE }}
           output-format: json
@@ -355,7 +355,7 @@ jobs:
 
       - name: Publish Grype findings to code scanning
         if: ${{ always() && github.event_name != 'pull_request' && hashFiles(env.GRYPE_SARIF) != '' }}
-        uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: ${{ env.GRYPE_SARIF }}
           category: grype-image-${{ matrix.architecture }}
