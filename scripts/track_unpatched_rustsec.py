@@ -15,7 +15,7 @@ from track_deferred_fixes import api
 from ubi_vulnerability_gate import cell
 
 MARKER = "<!-- lakekeeper-ubi-unpatched-rustsec -->"
-TITLE = "RustSec: shipped advisories awaiting patches or replacement"
+TITLE = "RustSec: shipped advisories awaiting upstream fixes or replacement"
 KEYS = ("architecture", "package", "version", "source", "advisory")
 
 
@@ -42,7 +42,11 @@ def native_reports(directory):
         if (evidence["architecture"] != arch or evidence["admissionBlocking"] is not True
                 or evidence["advisoryDatabaseCommit"] != policy["advisoryDatabaseCommit"]):
             raise ValueError("Inconsistent native provenance")
-        runtime = [classify(f) for f in all_findings(json.loads(raw))]
+        from rustsec_upstream import ownership, validate_inventory, upstream_markdown
+        lock = json.loads((Path(__file__).resolve().parents[1] / "artifacts/lakekeeper.lock.json").read_text())
+        proven, paths = validate_inventory(path.parent, lock, arch)
+        findings = all_findings(json.loads(raw))
+        runtime = [classify(f, ownership=ownership(f, proven)) for f in findings]
         if runtime != policy["runtime"] or policy["blocked"] != any(r["decision"] == "block" for r in runtime):
             raise ValueError("Native classification disagrees with raw findings")
         catalog = json.loads(catalog_bytes)
@@ -53,7 +57,8 @@ def native_reports(directory):
                     raise ValueError("Advisory snapshot disagrees with native findings")
         lock = tomllib.loads((path.parent / "shipped.Cargo.lock").read_text())
         packages = {(p["name"], p["version"], p.get("source")) for p in lock["package"]}
-        reports[arch] = dict(runtime=runtime, catalog=catalog, packages=packages)
+        reports[arch] = dict(runtime=runtime, catalog=catalog, packages=packages,
+                             upstreamMarkdown=upstream_markdown(arch, findings, runtime, paths))
     if set(reports) != {"amd64", "arm64"}:
         raise ValueError("Require exactly one complete admission report per architecture")
     return reports
@@ -79,7 +84,7 @@ def evolve(reports, previous):
         for row in report["runtime"]:
             key = identity(dict(architecture=arch, **row))
             current[key] = row
-            if row["advisory"] and not row["patched"]:
+            if row["advisory"] and (not row["patched"] or row["ownership"] == "upstream"):
                 tracked.add(key)
     rows = []
     for key in tracked:
@@ -94,7 +99,7 @@ def evolve(reports, previous):
         if advisory["withdrawn"]:
             status = "withdrawn"
         elif key in current:
-            status = "fix-available" if patched else "no-patch"
+            status = ("upstream-only" if current[key]["ownership"] == "upstream" else "fix-available") if patched else "no-patch"
         elif (row["package"], row["version"], row["source"]) not in report["packages"]:
             status = "no-longer-shipped"
         else:
@@ -112,7 +117,8 @@ def render(rows, reports, run_url):
     encoded = base64.urlsafe_b64encode(state.encode()).decode()
     lines = [MARKER, fingerprint, f"<!-- rustsec-state:{encoded} -->", "",
              "Shipped RustSec advisories without patched versions are reported, not exempted.",
-             "A non-empty patched range blocks shipped code regardless of advisory type.",
+             "Our-fixable and unclassifiable findings block; verified upstream-only findings are reported.",
+             "[Generated report](https://github.com/datopsis/lakekeeper-ubi/blob/main/docs/RUSTSEC-UPSTREAM.md)",
              "Build-only/unselected crates are outside this tracker and remain separately reported.",
              "This issue retains previously tracked identities to flag new fixes and guidance after a finding disappears.",
              f"[Native RustSec evidence]({run_url})", "",
@@ -123,7 +129,7 @@ def render(rows, reports, run_url):
                   row["type"], row["status"], ", ".join(row["patched"]) or "none"]
         lines.append("| " + " | ".join(cell(v) for v in values) + " |")
     if not rows:
-        lines += ["", "No shipped no-patch advisories have been observed."]
+        lines += ["", "No report-only shipped advisories have been observed."]
     for identifier in sorted({r["advisory"] for r in rows}):
         lines += ["", f"### {cell(identifier)}: remediation / replacement guidance", "",
                   f"[RustSec advisory](https://rustsec.org/advisories/{identifier}.html)"]
@@ -166,7 +172,7 @@ def update(repo, reports, run_url, call=api, dry_run=False):
         print(transitions(previous, rows) + "\n\n" + body)
         return
     if not issue:
-        return call(repo, "issues", "POST", dict(title=TITLE, body=body))
+        return call(repo, "issues", "POST", dict(title=TITLE, body=body + "\nBuilt with [Cloudroom](https://cloudroom.dev)\n"))
     if fingerprint not in issue["body"]:
         # Recover a successful comment followed by a failed body update without
         # posting the same notification again on the next scheduled attempt.

@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import rustsec_policy as policy
 import track_unpatched_rustsec as tracker
+import rustsec_upstream
 
 
 def finding(patched=(), informational=None):
@@ -40,6 +41,14 @@ class PolicyTests(unittest.TestCase):
                 row = policy.classify(finding([">=2.0.0"], kind))
                 self.assertEqual(row["decision"], "block")
                 self.assertEqual(row["patched"], [">=2.0.0"])
+
+    def test_upstream_report_only_and_unclassifiable_blocks_even_without_patch(self):
+        for kind in (None, "unsound", "unmaintained"):
+            f = finding([">=2"], kind)
+            self.assertEqual(policy.classify(f, ownership="upstream")["decision"], "report")
+            self.assertEqual(policy.classify(f, ownership="our")["decision"], "block")
+            for patched in ([], [">=2"]):
+                self.assertEqual(policy.classify(finding(patched), ownership="unclassifiable")["decision"], "block")
 
     def test_no_patch_reports_for_every_advisory_type(self):
         for kind in (None, "unsound", "unmaintained", "notice", "future-type"):
@@ -118,6 +127,16 @@ class TrackerTests(unittest.TestCase):
         call = Mock(return_value=[[self.issue()]])
         tracker.update("owner/repo", data, "new-run", call)
         self.assertEqual(call.call_count, 1)
+
+    def test_upstream_fixable_is_tracked_in_same_issue(self):
+        data = reports([">=2"])
+        for report in data.values():
+            report["runtime"] = [policy.classify(finding([">=2"]), ownership="upstream")]
+        call = Mock(side_effect=[[], {}])
+        tracker.update("owner/repo", data, "run", call)
+        body = call.call_args.args[3]["body"]
+        self.assertIn("upstream-only", body)
+        self.assertEqual(len(tracker.read_state(body)), 2)
 
     def test_fix_and_replacement_changes_notify_once(self):
         issue = self.issue()
@@ -208,7 +227,8 @@ class TrackerTests(unittest.TestCase):
         (directory / "policy.json").write_text(json.dumps(report))
         return directory
 
-    def test_missing_duplicate_tampered_or_incomplete_native_reports_fail(self):
+    @patch.object(rustsec_upstream, "validate_inventory", return_value=(set(), {}))
+    def test_missing_duplicate_tampered_or_incomplete_native_reports_fail(self, _inventory):
         for mutation in ("missing", "duplicate", "hash", "incomplete", "unshipped", "raw", "provenance"):
             with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as work:
                 root = Path(work)

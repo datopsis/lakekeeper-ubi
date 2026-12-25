@@ -191,7 +191,7 @@ statement.
 ## Compiled dependency selection and RustSec
 
 The full declared lock inventory remains report-only. Native CI additionally
-reconstructs the exact upstream release build unit graph and blocks RustSec
+reconstructs the exact upstream release build unit graph and classifies RustSec
 findings in its shipped crate subset, with build-only/unselected crates reported
 separately. This improves selection without claiming artifact-derived provenance.
 See [RustSec method and evidence](RUSTSEC.md).

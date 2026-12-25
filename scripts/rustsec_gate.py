@@ -12,11 +12,11 @@ import subprocess
 import tarfile
 import tempfile
 import tomllib
-import urllib.request
 import urllib.parse
 
 from rustsec_policy import POLICY_VERSION, advisory_catalog, all_findings, classify
 from ubi_vulnerability_gate import cell
+from verified_download import verified_download
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -39,15 +39,6 @@ def canonical_source(source):
         query = urllib.parse.urlencode(urllib.parse.parse_qsl(url.query, strict_parsing=True))
         return urllib.parse.urlunsplit(url._replace(query=query))
     return source
-
-
-def verified_download(url, digest, destination):
-    if not url.startswith("https://"):
-        raise ValueError("Only HTTPS inputs are admitted")
-    with urllib.request.urlopen(url, timeout=120) as response:
-        destination.write_bytes(response.read())
-    if hashlib.sha256(destination.read_bytes()).hexdigest() != digest:
-        raise ValueError(f"Digest mismatch: {url}")
 
 
 def runtime_packages(graph, metadata):
@@ -159,7 +150,7 @@ def main():
     if report_only:
         # Historical/evaluation evidence never admits the shipped release.
         archive = output / "subject.tgz"
-        verified_download(entry["archive"]["url"], entry["archive"]["sha256"], archive)
+        verified_download(entry["archive"]["url"], entry["archive"]["sha256"], archive, entry["archive"]["sizeBytes"])
         with tarfile.open(archive) as tar:
             if tar.getnames() != ["lakekeeper"]:
                 raise ValueError("Unexpected report subject archive members")
@@ -178,11 +169,13 @@ def main():
     with tempfile.TemporaryDirectory(prefix="lakekeeper-rustsec-") as work:
         work = Path(work)
         archive = work / "source.tgz"
-        verified_download(policy["sourceArchiveUrl"], policy["sourceArchiveSha256"], archive)
+        verified_download(policy["sourceArchiveUrl"], policy["sourceArchiveSha256"], archive, policy.get("sourceArchiveSizeBytes"))
         with tarfile.open(archive) as tar:
             tar.extractall(work / "source", filter="data")
         source, = (work / "source").iterdir()
+        source_size = archive.stat().st_size
         exact_lock = (source / "Cargo.lock").read_bytes()
+        (output / "upstream.Cargo.lock").write_bytes(exact_lock)
         if hashlib.sha256(exact_lock).hexdigest() != lock["crateInventory"]["sha256"]:
             raise ValueError("Source archive Cargo.lock differs from the admitted lock")
         toolchain = tomllib.loads((source / "rust-toolchain.toml").read_text())["toolchain"]["channel"]
@@ -206,7 +199,7 @@ def main():
         write_lock(output / "build-only-or-unselected.Cargo.lock", other)
         tool_lock = json.loads((ROOT / "artifacts/cargo-audit.lock.json").read_text())
         pin = tool_lock["archives"][args.architecture]
-        verified_download(pin["url"], pin["sha256"], work / "audit.tgz")
+        verified_download(pin["url"], pin["sha256"], work / "audit.tgz", pin["sizeBytes"])
         with tarfile.open(work / "audit.tgz") as tar:
             tar.extractall(work / "audit", filter="data")
         tool, = (work / "audit").glob("*/cargo-audit")
@@ -219,7 +212,8 @@ def main():
                         admissionBlocking=not report_only, subject=title,
                         upstreamCommit=lock["upstreamReleaseCommit"],
                         binarySha256=entry["binary"]["sha256"],
-                        sourceArchiveSha256=policy["sourceArchiveSha256"],
+                        sourceArchiveSha256=policy["sourceArchiveSha256"], sourceArchiveSizeBytes=source_size,
+                        lockUnmodified=True,
                         cargoLockSha256=lock["crateInventory"]["sha256"],
                         toolVersion=tool_lock["version"], toolArchiveSha256=pin["sha256"],
                         advisoryDatabaseCommit=database_sha, command=command,
@@ -231,7 +225,10 @@ def main():
         excluded = audit(tool, output / "build-only-or-unselected.Cargo.lock", database,
                          output / "build-only-or-unselected.json")
         runtime_findings = audit(tool, output / "shipped.Cargo.lock", database, output / "shipped.json")
-        runtime = [classify(f, report_only=report_only) for f in runtime_findings]
+        from rustsec_upstream import ownership, validate_inventory, upstream_markdown, check_report
+        proven, paths = validate_inventory(output, lock, args.architecture)
+        runtime = [classify(f, report_only=report_only, ownership=ownership(f, proven))
+                   for f in runtime_findings]
         other_findings = [classify(f, "build-only-or-unselected") for f in excluded]
         catalog = advisory_catalog(database)
         for row in runtime:
@@ -258,7 +255,7 @@ def main():
                  f"**{len(blocking)} blocking**, {len(unpatched)} advisories without patches "
                  + ("(report-only)." if report_only else "(report/track)."),
                  "Unshipped subject: all findings report-only." if report_only else
-                 "Shipped advisories block exactly when versions.patched is non-empty, regardless of type or severity.",
+                 "Our-fixable and unclassifiable findings block; verified upstream-only findings are reported.",
                  f"Build-only or unselected: {len(other)} packages, {len(excluded)} report-only findings.",
                  f"Database: `{database_sha}`. No ignore or exemption lists. Policy: {POLICY_VERSION}.",
                  "Yanked crates retain their independent existing admission check.", ""]
@@ -276,6 +273,10 @@ def main():
         if os.environ.get("GITHUB_STEP_SUMMARY"):
             with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as handle:
                 handle.write(summary)
+        if not report_only:
+            report = upstream_markdown(args.architecture, runtime_findings, runtime, paths)
+            (output / "upstream.md").write_text(report)
+            check_report(ROOT, lock, args.architecture, report)
         return 0 if report_only else int(bool(blocking))
 
 

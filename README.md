@@ -171,7 +171,8 @@ without rebuilding. CI re-measures this on every image build rather than
 assuming it holds for a future upstream release.
 
 See [RustSec exposure and the 0.13.9 upgrade](docs/RUSTSEC.md) for the known
-quick-xml blocker and the distinction between shipped and build-only crates.
+quick-xml advisories and the distinction between upstream-only, our-fixable,
+and build-only crates.
 
 ## Project documentation
 

@@ -5,7 +5,7 @@ import json
 import re
 import tomllib
 
-POLICY_VERSION = "2026-11-27"
+POLICY_VERSION = "2026-12-14"
 
 
 def patched_ranges(versions):
@@ -32,7 +32,9 @@ def all_findings(report):
     return result
 
 
-def classify(finding, scope="shipped", report_only=False):
+def classify(finding, scope="shipped", report_only=False, ownership="our"):
+    if ownership not in {"our", "upstream", "unclassifiable"}:
+        raise ValueError("Unknown ownership")
     if scope not in {"shipped", "build-only-or-unselected"}:
         raise ValueError("Unknown crate scope")
     package = finding["package"]
@@ -40,15 +42,17 @@ def classify(finding, scope="shipped", report_only=False):
     # Preserve the independent existing yanked-crate control. A yanked warning
     # has no RustSec advisory or patched field and is not counted as an advisory.
     patched = patched_ranges(finding.get("versions")) if advisory else []
-    decision = "block" if scope == "shipped" and not report_only and (patched or not advisory) else "report"
+    decision = "block" if scope == "shipped" and not report_only and (not advisory or ownership == "unclassifiable" or (patched and ownership != "upstream")) else "report"
     return dict(package=package["name"], version=package["version"], source=package.get("source"),
                 advisory=advisory["id"] if advisory else None,
                 type=(advisory.get("informational") or "vulnerability") if advisory else "yanked",
-                patched=patched, scope=scope, decision=decision,
+                patched=patched, scope=scope, decision=decision, ownership=ownership,
                 reason=("build-only or unselected" if scope != "shipped" else
                         "unshipped subject" if report_only else
                         "yanked crate (existing independent control)" if not advisory else
-                        "patched version available" if patched else "no patched version available"))
+                        "unclassifiable dependency" if ownership == "unclassifiable" else
+                        "upstream-only with patch" if patched and ownership == "upstream" else
+                        "our-fixable shipped crate" if patched else "no patched version available"))
 
 
 def advisory_catalog(database):

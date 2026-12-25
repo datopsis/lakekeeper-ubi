@@ -2,11 +2,12 @@
 
 The shipped release is 0.13.9, not 0.15.x. No Lakekeeper source is patched.
 Trivy, Grype, the UBI installable-fix policy, required job names and runtime
-hardening remain unchanged. Under the owner decision dated 2026-11-27, a separate
-RustSec gate blocks any advisory for a shipped crate when `versions.patched` is
-non-empty, including informational/unsound advisories and advisories without CVE
-aliases. Shipped advisories with no patched version are reported and tracked,
-not blocking. There are no advisory ignores or exemptions.
+hardening remain unchanged. Under the owner decision dated 2026-12-14,
+our-fixable findings block; upstream-only findings from the hash-verified,
+unmodified release lock are reported in [RUSTSEC-UPSTREAM.md](RUSTSEC-UPSTREAM.md),
+the README badge and one tracking issue. No-patch advisories retain the
+2026-11-27 report/track policy. Unclassifiable findings and missing evidence block.
+There are no advisory ignores or severity/reachability exemptions.
 
 ## Inventory and trust boundary
 
@@ -23,7 +24,7 @@ Cargo's `--unit-graph` resolves this command without compiling Rust or executing
 build scripts. It distinguishes target/host units and feature selections.
 Traversal begins at the shipped `lakekeeper` executable and stops at build
 scripts and proc macros, including their dependency subtrees. A crate also used
-by a target library stays in the blocking set. Unselected, dev-only and host-only
+by a target library stays in the shipped set. Unselected, dev-only and host-only
 packages from the full lock are reported separately. Inventory lockfiles preserve
 package name, version, source and checksum; their edges are intentionally omitted
 because they are audit inventories, never build inputs.
@@ -40,8 +41,8 @@ The tool is not compiled. It runs outside upstream's source directory so the
 upstream ignore configuration is not applied. A fresh RustSec DB is cloned per
 scan, and both inventories use the same recorded DB commit. Admission depends on
 compiled scope and the advisory's `versions.patched` list, never severity,
-`informational` type, an ID list, or an exploitability judgment. A non-empty list
-blocks shipped code; an empty list is report/track only. Missing or malformed
+`informational` type, an ID list, or an exploitability judgment. A non-empty list blocks our-fixable shipped code; proven upstream-only
+findings are report/track. An empty list is report/track only. Missing or malformed
 patch metadata fails closed. Yanked crates retain their independent existing
 check (the current binary has none). Full JSON, stderr, unit graph, metadata, both
 inventory locks, ELF sections and provenance are retained under
@@ -71,8 +72,9 @@ ignores. We do not adopt its reachability exemption. The two HIGH advisories
 [RUSTSEC-2026-0195](https://rustsec.org/advisories/RUSTSEC-2026-0195.html)
 concern CPU and namespace-allocation denial of service, respectively, and require
 quick-xml >=0.41.0. Library presence is not a demonstration of an exploitable
-Lakekeeper endpoint. It is sufficient to block under the shipped-code rule.
-**The new gate is expected to stay red until upstream fixes shipped code.**
+Lakekeeper endpoint. It is reported as upstream-only under the 2026-12-14 split, after proving
+its identity in the unchanged, hash-verified release lock. No reachability
+assumption removes it from the inventory or report.
 
 ## Existing scanner gap: actual baseline reports
 
@@ -149,32 +151,34 @@ The report under [docs/evals](evals/lakekeeper-0.15.1.md) concerns an unshipped
 candidate, not a version upgrade. The explicit `--evaluate-0151` mode uses a
 separate pinned manifest and report directory. Its findings are report-only;
 errors still fail the step. The default shipped 0.13.9 gate is unchanged and
-remains blocking with no ignores. Candidate evidence cannot admit image bytes.
+enforces ownership and report freshness with no ignores. Candidate evidence cannot admit image bytes.
 
 
-## Scheduled tracking of advisories without patches
+## Tracking upstream-only and no-patch advisories
 
 The existing scheduled notification job (same job name and permissions) also
 runs `scripts/track_unpatched_rustsec.py`. It maintains **one RustSec issue**,
 identified by a stable marker, across both architectures; the UBI tracking issue
 is unchanged. Issue creation/updates can run only on scheduled main-branch CI,
 never PRs, pushes or manual dispatch. No issue is created by the PR's tests.
-The first live issue requires this change to be merged and a scheduled main run.
+The owner also authorized creating the initial issue from both native PR artifacts.
+Subsequent automatic updates remain restricted to scheduled main runs.
 
 Each native RustSec artifact now retains `policy.json` and a digest-bound
 `advisory-catalog.json` from the same fresh DB as the raw audit. The tracker
 requires exactly one complete admission report per architecture, verifies hashes
 and provenance, and recomputes policy from raw findings. Missing, duplicate,
 incomplete, malformed or inconsistent evidence cannot clear tracked findings.
-Native jobs can fail on fixable advisories while still supplying valid no-patch
-tracking evidence. All no-patch shipped findings appear in the job summary.
+Native jobs can fail on our-fixable advisories or report drift while still
+supplying valid tracking evidence. All no-patch shipped findings appear in the job summary.
 
-The issue retains identities once observed without patches. It comments only
+The issue retains identities observed without patches or classified upstream-only. It comments only
 when their set or relevant state changes: new/removal from shipped code, a new
 patched range, withdrawal, or changed RustSec remediation/replacement guidance.
 An unchanged set causes no comment for a new run, timestamp, DB revision or
 unrelated advisory. A patch appearing is explicitly flagged **FIX NOW AVAILABLE**
-and blocks whenever that affected crate is still shipped. State is retained
+and blocks when that affected crate is our-fixable; verified upstream-only
+crates remain reported. State is retained
 even after a finding disappears, so a new fix is not mistaken for disappearance.
 A previously posted notification is recognized on retry if its body update failed.
 
@@ -189,3 +193,30 @@ have not been recorded in RustSec. No per-crate replacement map is maintained.
 24 findings: **21 blocking, 3 report/track**, plus 9 build-only/unselected reports
 on each architecture. This is a policy reclassification, not remediation. New CI
 uses a fresh DB and retains any additional findings rather than freezing counts.
+
+## Generated report and badge
+
+Each native job retains `upstream.Cargo.lock`, the unit graph, metadata and
+both derived inventories. Ownership validation replays selection and requires
+exact name/version/source/checksum membership in the pinned release lock,
+unchanged lock bytes, binary digest, source archive digest and build command.
+An upstream flag alone is never sufficient. Any finding outside that proven
+inventory is unclassifiable and blocks, even without a patched range.
+
+Each native job compares its complete report section with the committed report;
+both jobs are required. The report header and badge count distinct fixable
+upstream advisory IDs across the union of both sections. Duplicate sections,
+missing sections, altered metadata or a stale badge fail CI. No-patch findings
+stay visible in the full artifacts and the same issue, outside this badge count.
+To regenerate using downloaded CI reports only:
+
+```sh
+python3 scripts/rustsec_upstream.py /path/to/both-native-artifacts --write
+```
+
+This command requires exactly one complete, validated admission report per
+architecture. It does not fetch artifacts, build images or run scanners.
+Downloads make at most three attempts with backoff for connection errors,
+timeouts, HTTP 429 and 5xx. Other HTTP errors and integrity failures stop
+immediately; every successful body is size-checked and SHA-256 checked before
+admission. HTTPS downgrades and certificate verification failures are rejected.
