@@ -10,6 +10,8 @@ but container releases use the upstream-derived format documented in
 
 ### Fixed
 
+- Refresh both native glibc RPM locks to 2.34-290.el9_9.3 for
+  CVE-2026-146838 using the existing CI resolver and verified artifact pins.
 - Apply the 2026-12-14 RustSec ownership split: our-fixable and unclassifiable
   findings block; verified upstream-only findings are reported with a generated
   native report, README badge and one tracking issue. No-patch advisories remain

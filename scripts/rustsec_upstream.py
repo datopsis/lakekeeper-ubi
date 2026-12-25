@@ -132,7 +132,7 @@ def header(lock, count):
             "The published binary has no embedded crate inventory. These paths come from\n"
             "the pinned source release build unit graph, not binary-derived attestation.\n"
             "Digest pins verify exact bytes, not publisher identity. See [the method](RUSTSEC.md).\n\n"
-            "Tracking: [one RustSec issue](https://github.com/datopsis/lakekeeper-ubi/issues?q=is%3Aissue+%22RustSec%3A+shipped+advisories%22).\n\n")
+            "Tracking: [one RustSec issue](https://github.com/datopsis/lakekeeper-ubi/issues/38).\n\n")
 
 
 def check_report(root, lock, arch, generated):

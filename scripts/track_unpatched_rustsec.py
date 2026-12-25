@@ -136,7 +136,10 @@ def render(rows, reports, run_url):
         guidance = {reports[r["architecture"]]["catalog"][identifier]["guidance"]
                     for r in rows if r["advisory"] == identifier}
         for text in sorted(guidance):
-            lines += ["", "<pre>" + cell(text) + "</pre>"]
+            excerpt = text[:500]
+            if len(text) > 500:
+                excerpt += "… (excerpt; full guidance in the linked advisory and native catalog)"
+            lines += ["", "<pre>" + cell(excerpt) + "</pre>"]
     lines += ["", "Replacement guidance comes from RustSec text and references, not a hand-maintained crate map.",
               "Guidance changes are flagged for review; they do not approve a replacement or alter the patched-field gate."]
     body = "\n".join(lines) + "\n"

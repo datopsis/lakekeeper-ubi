@@ -116,6 +116,16 @@ class TrackerTests(unittest.TestCase):
         rows = tracker.evolve(data, [])
         return dict(number=7, body=tracker.render(rows, data, "old-run")[0], state="open")
 
+    def test_long_guidance_is_excerpted_without_losing_full_state_hash(self):
+        data = reports(guidance="long guidance " * 10000)
+        for report in data.values():
+            report["catalog"]["RUSTSEC-2000-0001"]["guidance_sha256"] = "a" * 64
+        rows = tracker.evolve(data, [])
+        body, _ = tracker.render(rows, data, "run")
+        self.assertIn("excerpt; full guidance", body)
+        self.assertEqual(tracker.read_state(body), rows)
+        self.assertLess(len(body.encode()), 65000)
+
     def test_one_issue_created_with_both_architectures_and_guidance(self):
         call = Mock(side_effect=[[], {}])
         tracker.update("owner/repo", reports(), "run", call)

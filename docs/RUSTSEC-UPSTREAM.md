@@ -15,7 +15,7 @@ The published binary has no embedded crate inventory. These paths come from
 the pinned source release build unit graph, not binary-derived attestation.
 Digest pins verify exact bytes, not publisher identity. See [the method](RUSTSEC.md).
 
-Tracking: [one RustSec issue](https://github.com/datopsis/lakekeeper-ubi/issues?q=is%3Aissue+%22RustSec%3A+shipped+advisories%22).
+Tracking: [one RustSec issue](https://github.com/datopsis/lakekeeper-ubi/issues/38).
 
 <!-- native:amd64:start -->
 ## amd64
