@@ -71,7 +71,12 @@ def advisory_catalog(database):
         record = tomllib.loads(match[1])
         advisory = record["advisory"]
         identifier = advisory["id"]
-        if not re.fullmatch(r"RUSTSEC-\d{4}-\d{4,}", identifier) or identifier in catalog:
+        # RustSec can retain multiple not-yet-assigned drafts under one
+        # placeholder ID. Preserve every draft by filename, never overwrite it.
+        if identifier == "RUSTSEC-0000-0000" and re.fullmatch(r"RUSTSEC-0000-0000\.\d+", path.stem):
+            identifier = path.stem
+        if (not re.fullmatch(r"RUSTSEC-\d{4}-\d{4,}", identifier)
+                and not re.fullmatch(r"RUSTSEC-0000-0000\.\d+", identifier)) or identifier in catalog:
             raise ValueError("Invalid or duplicate RustSec advisory identity")
         # Ignore formatting/reference-order changes and unrelated DB updates.
         guidance = " ".join(match[2].split())

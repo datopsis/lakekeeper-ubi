@@ -19,7 +19,8 @@
       "--release",
       "--locked"
     ],
-    "rustflags": "--cfg tracing_unstable -D warnings"
+    "rustflags": "--cfg tracing_unstable -D warnings",
+    "sourceArchiveSizeBytes": 12018439
   },
   "architectures": {
     "amd64": {

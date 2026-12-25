@@ -77,6 +77,22 @@ class PolicyTests(unittest.TestCase):
     def test_patch_range_whitespace_and_order_do_not_change_policy(self):
         self.assertEqual(policy.patched_ranges(dict(patched=[">= 2", "^1.2", ">=2"])), [">=2", "^1.2"])
 
+    def test_catalog_retains_distinct_drafts_but_rejects_duplicate_assigned_ids(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            directory = root / "crates/example"
+            directory.mkdir(parents=True)
+            text = ('```toml\n[advisory]\nid="RUSTSEC-0000-0000"\npackage="example"\n'
+                    '[versions]\npatched=[">=2"]\n```\nDraft guidance.\n')
+            for i in range(2):
+                (directory / f"RUSTSEC-0000-0000.{i}.md").write_text(text)
+            self.assertEqual(len(policy.advisory_catalog(root)), 2)
+            for i in range(2):
+                (directory / f"RUSTSEC-0000-0000.{i}.md").write_text(
+                    text.replace("RUSTSEC-0000-0000", "RUSTSEC-2026-1234"))
+            with self.assertRaises(ValueError):
+                policy.advisory_catalog(root)
+
     def test_catalog_includes_replacement_guidance_and_version_updates(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)

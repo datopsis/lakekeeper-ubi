@@ -169,7 +169,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="lakekeeper-rustsec-") as work:
         work = Path(work)
         archive = work / "source.tgz"
-        verified_download(policy["sourceArchiveUrl"], policy["sourceArchiveSha256"], archive, policy.get("sourceArchiveSizeBytes"))
+        verified_download(policy["sourceArchiveUrl"], policy["sourceArchiveSha256"], archive, policy["sourceArchiveSizeBytes"])
         with tarfile.open(archive) as tar:
             tar.extractall(work / "source", filter="data")
         source, = (work / "source").iterdir()
