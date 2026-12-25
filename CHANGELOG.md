@@ -15,6 +15,9 @@ but container releases use the upstream-derived format documented in
   without ignores. Flag new patches and remediation/replacement guidance only
   when the tracked set/state changes. Build-only/unselected findings stay
   report-only; existing native image gates and hardening are unchanged.
+- Refreshed both architectures' UBI runtime RPM locks, updating glibc,
+  glibc-common and glibc-minimal-langpack from 2.34-290.el9_9 to
+  2.34-290.el9_9.2 with regenerated sizes and SHA-256 digests.
 
 - Updated the locked Lakekeeper release to 0.13.9 on both architectures,
   preserving exact-byte acquisition, runtime hardening and all existing gates.
