@@ -8,6 +8,16 @@ but container releases use the upstream-derived format documented in
 
 ## [Unreleased]
 
+### Changed
+
+- Upgrade official Lakekeeper binaries from 0.13.9 to 0.15.3 on both native
+  architectures to remove yanked pin-project-lite 0.2.17. Preserve all gates
+  and runtime assertions. Reject the exact upstream default encryption key.
+- This is a breaking minor upgrade: back up PostgreSQL first, stop servers and
+  workers, run migration separately, then restart. Authorization, view security,
+  S3 signing, task queue names and CA trust change. See
+  [the cold-upgrade guide](docs/UPGRADE-0.15.md).
+
 ### Fixed
 
 - Refreshed both architectures' UBI runtime RPM locks, updating glibc,

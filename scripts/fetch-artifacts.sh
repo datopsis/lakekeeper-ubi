@@ -55,7 +55,6 @@ while test "$#" -gt 0; do
 done
 
 require_command python3 "Install Python 3 to read the artifact lock."
-require_command curl "Install curl."
 require_command sha256sum "Install coreutils."
 require_command tar "Install tar."
 
@@ -96,10 +95,8 @@ trap cleanup EXIT
 archive_path="${staging}/archive.tar.gz"
 
 log "downloading ${archive_url}"
-curl --fail --location --silent --show-error \
-    --proto '=https' --tlsv1.2 \
-    --output "${archive_path}" \
-    "${archive_url}"
+python3 "${REPOSITORY_ROOT}/scripts/verified_download.py" \
+    "${archive_url}" "${archive_sha256}" "${archive_path}" "${archive_size}"
 
 # Size first: it is the cheapest way to notice a truncated or redirected body.
 actual_size="$(size_of "${archive_path}")"
@@ -149,10 +146,8 @@ crate_url="$(lock_get crateInventory.url)"
 crate_sha256="$(lock_get crateInventory.sha256)"
 crate_size="$(lock_get crateInventory.sizeBytes)"
 log "downloading the upstream dependency manifest"
-curl --fail --location --silent --show-error \
-    --proto '=https' --tlsv1.2 \
-    --output "${staging}/Cargo.lock" \
-    "${crate_url}"
+python3 "${REPOSITORY_ROOT}/scripts/verified_download.py" \
+    "${crate_url}" "${crate_sha256}" "${staging}/Cargo.lock" "${crate_size}"
 actual_crate_size="$(size_of "${staging}/Cargo.lock")"
 test "${actual_crate_size}" = "${crate_size}" \
     || die "Cargo.lock is ${actual_crate_size} bytes, the lock records ${crate_size}."
@@ -165,10 +160,8 @@ test "${actual_crate_digest}" = "${crate_sha256}" \
 mkdir -p "${staging}/rpms"
 while IFS=$'\t' read -r filename url expected_rpm_size expected_rpm_digest; do
     log "downloading ${filename}"
-    curl --fail --location --silent --show-error \
-        --proto '=https' --tlsv1.2 \
-        --output "${staging}/rpms/${filename}" \
-        "${url}"
+    python3 "${REPOSITORY_ROOT}/scripts/verified_download.py" \
+        "${url}" "${expected_rpm_digest}" "${staging}/rpms/${filename}" "${expected_rpm_size}"
     rpm_size="$(size_of "${staging}/rpms/${filename}")"
     test "${rpm_size}" = "${expected_rpm_size}" \
         || die "${filename} is ${rpm_size} bytes, the lock records ${expected_rpm_size}."

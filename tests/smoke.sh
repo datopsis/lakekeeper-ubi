@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+# Identify failed assertions without tracing commands or exposing credentials.
+trap 'printf "smoke assertion failed at line %s\n" "$LINENO" >&2' ERR
+
 runtime="${CONTAINER_RUNTIME:-podman}"
 image="${IMAGE:-localhost/lakekeeper-ubi9:development}"
-expected_version="${LAKEKEEPER_VERSION:-0.13.9}"
+expected_version="${LAKEKEEPER_VERSION:-0.15.3}"
 postgres_image="${POSTGRES_IMAGE:-localhost/postgresql-lakekeeper-ubi:development}"
 
 repository_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,6 +20,7 @@ missing_key="${prefix}-missing-key"
 invalid_toggle="${prefix}-invalid-toggle"
 blank_key="${prefix}-blank-key"
 default_value_key="${prefix}-default-value-key"
+exact_default_key="${prefix}-exact-default-key"
 unmigrated="${prefix}-unmigrated"
 unreachable="${prefix}-unreachable"
 
@@ -44,7 +48,7 @@ source "${repository_root}/tests/lib/postgresql.sh"
 cleanup() {
     "${runtime}" rm --force \
         "${primary}" "${arbitrary}" "${default_key}" "${missing_key}" \
-        "${invalid_toggle}" "${blank_key}" "${default_value_key}" \
+        "${invalid_toggle}" "${blank_key}" "${default_value_key}" "${exact_default_key}" \
         "${unmigrated}" "${unreachable}" \
         "${database}" \
         >/dev/null 2>&1 || true
@@ -300,6 +304,19 @@ wait_for_exit "${default_value_key}" 78
 grep -Fq 'publicly known upstream default' <<< \
     "$("${runtime}" logs "${default_value_key}" 2>&1)"
 
+# Reject the exact 0.15.3 upstream default, including its angle brackets.
+"${runtime}" run --detach --name "${exact_default_key}" \
+    --network "${network}" \
+    "${readonly_runtime_args[@]}" \
+    --cap-drop ALL \
+    --security-opt "${no_new_privileges}" \
+    --env "LAKEKEEPER__PG_DATABASE_URL_WRITE=${database_url}" \
+    --env "LAKEKEEPER__PG_ENCRYPTION_KEY=<This is unsafe, please set a proper key>" \
+    "${image}" serve >/dev/null
+wait_for_exit "${exact_default_key}" 78
+grep -Fq 'publicly known upstream default' <<< \
+    "$("${runtime}" logs "${exact_default_key}" 2>&1)"
+
 # An unreadable toggle fails closed rather than being ignored.
 "${runtime}" run --detach --name "${invalid_toggle}" \
     --network "${network}" \
@@ -346,7 +363,11 @@ wait_for_log "${default_key}" 'Using default encryption key'
     --env "LAKEKEEPER__PG_ENCRYPTION_KEY=${encryption_key}" \
     "${image}" serve >/dev/null
 wait_for_exit "${unmigrated}"
-grep -Fq 'does not exist' <<< "$("${runtime}" logs "${unmigrated}" 2>&1)"
+grep -Fq 'Database is not up to date with binary' <<< "$("${runtime}" logs "${unmigrated}" 2>&1)"
+# Refusing startup must also leave the isolated fresh schema unchanged.
+test "$("${runtime}" exec "${database}" \
+    psql -X -At --set=ON_ERROR_STOP=1 --host=/tmp --username=postgres --dbname=unmigrated \
+    --command "SELECT count(*) FROM pg_tables WHERE schemaname = 'public';")" = "0"
 
 # An unreachable database must fail the migration rather than hang silently.
 "${runtime}" run --detach --name "${unreachable}" \

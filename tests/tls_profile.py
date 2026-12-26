@@ -27,7 +27,7 @@ TLS_ERRORS = {
     'wrong-ca': r'UnknownIssuer|unknown issuer|certificate verify failed|unable to get local issuer',
     'wrong-root': r'UnknownIssuer|unknown issuer|certificate verify failed|unable to get local issuer',
     'missing-ca': r'UnknownIssuer|unknown issuer|No such file|not found',
-    'malformed-ca': r'UnknownIssuer|unknown issuer|no certificates|certificate.*PEM|invalid.*certificate',
+    'malformed-ca': r'UnknownIssuer|unknown issuer|no certificates|certificate.*PEM|invalid.*certificate|No certificate found in file: /trust/malformed\.crt',
     'wrong-san': r'NotValidForName|not valid for name|hostname mismatch|not valid for.*postgres',
     'expired': r'Expired|expired',
 }
@@ -208,7 +208,7 @@ class Qualification:
             env['LAKEKEEPER__PG_DATABASE_URL_READ'] = read
         return env
 
-    def lakekeeper(self, mode='serve', env=None):
+    def lakekeeper(self, mode='serve', env=None, args=()):
         env = env or self.environment()
         for key in ('LAKEKEEPER__PG_DATABASE_URL_WRITE', 'LAKEKEEPER__PG_DATABASE_URL_READ'):
             if key in env:
@@ -217,7 +217,7 @@ class Qualification:
         assert env['LAKEKEEPER__BASE_URI'] == 'https://catalog:8181'
         assert not any('OPENID' in key or key == 'LAKEKEEPER_UBI_REQUIRE_ENCRYPTION_KEY' for key in env)
         self.remove('proxy')
-        self.start('catalog', self.image, [mode], [
+        self.start('catalog', self.image, [mode, *args], [
             '--network', self.network, '--network-alias', 'catalog',
             *self.mount(self.directory / 'client', '/trust')], env)
 
@@ -265,6 +265,16 @@ class Qualification:
         assert code != 0
         log = self.logs('catalog')
         oracle = TLS_ERRORS[name]
+        if mode == 'serve':
+            # 0.15.3's serve preflight discards the TLS error before exiting.
+            # Keep that failure assertion and independently ask the same binary
+            # to diagnose the identical read/write pools and trust configuration.
+            assert 'DB is not up.' in log, f'{name}: missing serve preflight refusal'
+            self.lakekeeper('healthcheck', env, args=('-d',))
+            self.wait(self.exited, name + ' diagnostic healthcheck exit')
+            diagnostic_code = int(self.docker('inspect', '-f', '{{.State.ExitCode}}', self.name('catalog')).stdout)
+            assert diagnostic_code != 0, f'{name}: diagnostic accepted invalid TLS'
+            log = self.logs('catalog')
         assert re.search(oracle, log, re.I), f'{name}: absent TLS-specific diagnostic'
         assert 'no encryption' not in self.logs('postgres'), 'unexpected plaintext fallback attempt'
         self.record('postgres-' + mode + '-' + name, exit=code, oracle=oracle)
@@ -526,8 +536,9 @@ class Qualification:
             assert json.loads(stored['body'])['schemas'][0]['fields'][0]['name'] == 'id'
             # Unregister without purge, then register from object storage: the
             # latter forces Lakekeeper itself to GET and parse the metadata.
-            self.api('DELETE', self.catalog_path + '/namespaces/tls/tables/' + self.operation_name,
-                     expected=204)
+            assert self.operation_name and self.catalog_path.rsplit('/', 1)[-1]
+            self.api('DELETE', self.catalog_path + '/namespaces/tls/tables/' + self.operation_name
+                     + '?purgeRequested=false', expected=204)
             registered = self.api('POST', self.catalog_path + '/namespaces/tls/register',
                                   {'name': self.operation_name, 'metadata-location': location})
             assert registered['metadata']['schemas'][0]['fields'][0]['name'] == 'id'

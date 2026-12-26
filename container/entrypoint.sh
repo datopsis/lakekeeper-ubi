@@ -30,7 +30,8 @@ readonly KEY_NAME="LAKEKEEPER__PG_ENCRYPTION_KEY"
 # This is version-specific. Re-check it when the locked upstream version
 # changes; a silently renamed default would make this check pass for the wrong
 # reason.
-readonly UPSTREAM_DEFAULT_KEY="This is unsafe, please set a proper key"
+readonly UPSTREAM_DEFAULT_KEY="<This is unsafe, please set a proper key>"
+readonly LEGACY_DEFAULT_KEY="This is unsafe, please set a proper key"
 
 fail() {
     printf 'lakekeeper-ubi: %s\n' "$1" >&2
@@ -104,7 +105,8 @@ if test "${require_key}" = "yes" && test "${needs_key}" = "yes"; then
     # Set to the published default, the key is public knowledge, so the value
     # is compared rather than only its presence. The comparison names no
     # secret: the value it matches is already in upstream's documentation.
-    if test "${LAKEKEEPER__PG_ENCRYPTION_KEY}" = "${UPSTREAM_DEFAULT_KEY}"; then
+    if test "${LAKEKEEPER__PG_ENCRYPTION_KEY}" = "${UPSTREAM_DEFAULT_KEY}" \
+        || test "${LAKEKEEPER__PG_ENCRYPTION_KEY}" = "${LEGACY_DEFAULT_KEY}"; then
         fail "${KEY_NAME} is set to the publicly known upstream default." \
             "That is exactly as unsafe as leaving it unset, and upstream does" \
             "not warn about it." \
