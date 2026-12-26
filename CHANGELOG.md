@@ -20,12 +20,25 @@ but container releases use the upstream-derived format documented in
 
 ### Fixed
 
+- Refresh both native glibc RPM locks to 2.34-290.el9_9.3 for
+  CVE-2026-146838 using the existing CI resolver and verified artifact pins.
+- Apply the 2026-12-14 RustSec ownership split: our-fixable and unclassifiable
+  findings block; verified upstream-only findings are reported with a generated
+  native report, README badge and one tracking issue. No-patch advisories remain
+  report/track. Report or badge drift fails CI. Add bounded transient download
+  retries with per-attempt integrity checks and mocked-network tests.
 - Refreshed both architectures' UBI runtime RPM locks, updating glibc,
   glibc-common and glibc-minimal-langpack from 2.34-290.el9_9 to
   2.34-290.el9_9.2 with regenerated sizes and SHA-256 digests.
 
 - Updated the locked Lakekeeper release to 0.13.9 on both architectures,
   preserving exact-byte acquisition, runtime hardening and all existing gates.
+- Added a report-only 0.15.1 evaluation with pinned candidate audit inputs;
+  the shipped version remains 0.13.9.
+- Added a checksum-pinned prebuilt cargo-audit gate for the release build's
+  shipped crate graph. Our-fixable findings without CVE aliases block; build-only
+  and unselected findings are separately retained. Known quick-xml 0.40.1
+  exposure remains reported, without ignores or downstream patches.
 
 - Gate fixable HIGH/CRITICAL RPM findings on fresh, native UBI repository
   availability using RPM epoch/version/release comparison. Unpublished vendor
