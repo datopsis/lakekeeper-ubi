@@ -208,7 +208,7 @@ class Qualification:
             env['LAKEKEEPER__PG_DATABASE_URL_READ'] = read
         return env
 
-    def lakekeeper(self, mode='serve', env=None):
+    def lakekeeper(self, mode='serve', env=None, args=()):
         env = env or self.environment()
         for key in ('LAKEKEEPER__PG_DATABASE_URL_WRITE', 'LAKEKEEPER__PG_DATABASE_URL_READ'):
             if key in env:
@@ -217,7 +217,7 @@ class Qualification:
         assert env['LAKEKEEPER__BASE_URI'] == 'https://catalog:8181'
         assert not any('OPENID' in key or key == 'LAKEKEEPER_UBI_REQUIRE_ENCRYPTION_KEY' for key in env)
         self.remove('proxy')
-        self.start('catalog', self.image, [mode], [
+        self.start('catalog', self.image, [mode, *args], [
             '--network', self.network, '--network-alias', 'catalog',
             *self.mount(self.directory / 'client', '/trust')], env)
 
@@ -265,6 +265,16 @@ class Qualification:
         assert code != 0
         log = self.logs('catalog')
         oracle = TLS_ERRORS[name]
+        if mode == 'serve':
+            # 0.15.3's serve preflight discards the TLS error before exiting.
+            # Keep that failure assertion and independently ask the same binary
+            # to diagnose the identical read/write pools and trust configuration.
+            assert 'DB is not up.' in log, f'{name}: missing serve preflight refusal'
+            self.lakekeeper('healthcheck', env, args=('-d',))
+            self.wait(self.exited, name + ' diagnostic healthcheck exit')
+            diagnostic_code = int(self.docker('inspect', '-f', '{{.State.ExitCode}}', self.name('catalog')).stdout)
+            assert diagnostic_code != 0, f'{name}: diagnostic accepted invalid TLS'
+            log = self.logs('catalog')
         assert re.search(oracle, log, re.I), f'{name}: absent TLS-specific diagnostic'
         assert 'no encryption' not in self.logs('postgres'), 'unexpected plaintext fallback attempt'
         self.record('postgres-' + mode + '-' + name, exit=code, oracle=oracle)
