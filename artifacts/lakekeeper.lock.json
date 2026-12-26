@@ -1,24 +1,24 @@
 {
   "lockSchemaVersion": "1.0.0",
   "component": "lakekeeper",
-  "upstreamVersion": "0.13.9",
+  "upstreamVersion": "0.15.3",
   "upstreamProject": "https://github.com/lakekeeper/lakekeeper",
-  "upstreamReleaseTag": "v0.13.9",
-  "upstreamReleaseCommit": "a8e013b30e99e5a184486fe166c3ffb3781a7c36",
-  "upstreamReleasePublished": "2026-11-14T12:14:35Z",
+  "upstreamReleaseTag": "v0.15.3",
+  "upstreamReleaseCommit": "b347211addeb40ff50755776f79ab45e48bc8210",
+  "upstreamReleasePublished": "2026-12-11T08:39:43Z",
   "upstreamLicense": "Apache-2.0",
   "artifactSource": "github-releases-official",
   "publisherVerification": {
     "signature": "none-published",
     "checksumFile": "none-published",
-    "recordedDigestSource": "GitHub release asset metadata retrieved 2026-11-19; archive and extracted ELF bytes independently hashed",
+    "recordedDigestSource": "Official GitHub v0.15.3 asset metadata; archive SHA-256 and both extracted ELF binaries independently measured in Actions run 51883250065 on 2026-12-26",
     "note": "Upstream publishes neither a detached signature nor a checksum file. The digests below are this project's reviewed record of the exact bytes admitted to a build. See docs/ARTIFACT-ACQUISITION.md for the resulting trust limitation and the required lock-update review."
   },
   "crateInventory": {
-    "url": "https://raw.githubusercontent.com/lakekeeper/lakekeeper/a8e013b30e99e5a184486fe166c3ffb3781a7c36/Cargo.lock",
-    "sha256": "d9a21bfed4882a012a12764c4894a64bff5dacbfa8bbbfea500edea432909c0e",
-    "sizeBytes": 199140,
-    "declaredPackages": 745,
+    "url": "https://raw.githubusercontent.com/lakekeeper/lakekeeper/b347211addeb40ff50755776f79ab45e48bc8210/Cargo.lock",
+    "sha256": "994eb0f7fc03d9f28aba9b2eef6cff64722677a2a47ac1bd0d9485cd6caa2cb2",
+    "sizeBytes": 207079,
+    "declaredPackages": 766,
     "note": "Pinned to the release commit, not the tag, because a tag can move. This is the DECLARED dependency graph of the source at that commit. It is not proof of what the published binary contains: feature flags, optional dependencies, and build configuration all change which of these crates are actually compiled in. It is a far better basis for triage than the nothing the binary itself carries, and it must never be described as a bill of materials derived from the shipped artifact."
   },
   "baseImages": {
@@ -37,25 +37,24 @@
       "rustTarget": "x86_64-unknown-linux-gnu",
       "archive": {
         "name": "lakekeeper-x86_64-unknown-linux-gnu.tar.gz",
-        "url": "https://github.com/lakekeeper/lakekeeper/releases/download/v0.13.9/lakekeeper-x86_64-unknown-linux-gnu.tar.gz",
-        "sizeBytes": 62208978,
-        "sha256": "a96d4ae3f9bf029ef7e14868b064ce8138bb2c16c726c1306ea8fd9932de91aa"
+        "url": "https://github.com/lakekeeper/lakekeeper/releases/download/v0.15.3/lakekeeper-x86_64-unknown-linux-gnu.tar.gz",
+        "sizeBytes": 78757101,
+        "sha256": "86fb47407709dcd8950b44061836a2ed1fd21880fbfcfaf51dd493820cd46783"
       },
       "binary": {
         "path": "lakekeeper",
-        "sizeBytes": 167793128,
-        "sha256": "44ffec9b35dbf8b750208c9c14fd3a5fa6ec62690042dafa9391df114ca435a3",
-        "buildId": "633fc1e9687f436d0a20d5075516268f91f9ef00"
+        "sizeBytes": 219547472,
+        "sha256": "54a013cd2a53a3db76dfff04b61115001fce0d06b897b39b6e5144137f67fcd5",
+        "buildId": "6efd8c1de5c970d90fc5fae0418c6085d81cadff"
       },
       "runtimeRequirements": {
         "interpreter": "/lib64/ld-linux-x86-64.so.2",
         "maxGlibcSymbolVersion": "2.34",
         "neededSharedLibraries": [
-          "libresolv.so.2",
-          "libgcc_s.so.1",
-          "libm.so.6",
+          "ld-linux-x86-64.so.2",
           "libc.so.6",
-          "ld-linux-x86-64.so.2"
+          "libgcc_s.so.1",
+          "libm.so.6"
         ]
       },
       "rpms": [
@@ -191,25 +190,24 @@
       "rustTarget": "aarch64-unknown-linux-gnu",
       "archive": {
         "name": "lakekeeper-aarch64-unknown-linux-gnu.tar.gz",
-        "url": "https://github.com/lakekeeper/lakekeeper/releases/download/v0.13.9/lakekeeper-aarch64-unknown-linux-gnu.tar.gz",
-        "sizeBytes": 64235633,
-        "sha256": "de3c32fd6dae356e947c2a83a53a85252ae46c58f8a57aab4e3315c3111d002c"
+        "url": "https://github.com/lakekeeper/lakekeeper/releases/download/v0.15.3/lakekeeper-aarch64-unknown-linux-gnu.tar.gz",
+        "sizeBytes": 81874865,
+        "sha256": "994f312beea51817bb61e931e190f8870bb0471eb44ab07c9878be0eb80e45ba"
       },
       "binary": {
         "path": "lakekeeper",
-        "sizeBytes": 158018552,
-        "sha256": "310dc6eda5895666f9f0548390ac30832aeff1d7984350e52b9cc7d723a15fa3",
-        "buildId": "0a416a8cd01d697b508fda4da60a73f6aa2223bb"
+        "sizeBytes": 205872800,
+        "sha256": "74169bb18a4768863b6efd77c9dcd8fb5a390dacf7e1718cc731e497499e8637",
+        "buildId": "8b5d595a30d59fcb367ae4728d2bdf10c942053a"
       },
       "runtimeRequirements": {
         "interpreter": "/lib/ld-linux-aarch64.so.1",
         "maxGlibcSymbolVersion": "2.34",
         "neededSharedLibraries": [
-          "libresolv.so.2",
-          "libgcc_s.so.1",
-          "libm.so.6",
+          "ld-linux-aarch64.so.1",
           "libc.so.6",
-          "ld-linux-aarch64.so.1"
+          "libgcc_s.so.1",
+          "libm.so.6"
         ]
       },
       "rpms": [

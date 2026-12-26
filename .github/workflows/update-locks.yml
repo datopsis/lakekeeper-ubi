@@ -41,6 +41,12 @@ jobs:
       - name: Retain the proposed lock and diff
         run: git diff -- artifacts/lakekeeper.lock.json > rpm-lock.patch
 
+      - name: Measure official Lakekeeper 0.15.3 artifacts
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/propose-lakekeeper-0153.py
+
       - name: Upload lock for review
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -48,5 +54,6 @@ jobs:
           path: |
             artifacts/lakekeeper.lock.json
             rpm-lock.patch
+            lakekeeper-0.15.3.proposed.json
           if-no-files-found: error
           retention-days: 14
