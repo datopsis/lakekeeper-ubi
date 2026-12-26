@@ -363,7 +363,11 @@ wait_for_log "${default_key}" 'Using default encryption key'
     --env "LAKEKEEPER__PG_ENCRYPTION_KEY=${encryption_key}" \
     "${image}" serve >/dev/null
 wait_for_exit "${unmigrated}"
-grep -Fq 'does not exist' <<< "$("${runtime}" logs "${unmigrated}" 2>&1)"
+grep -Fq 'Database is not up to date with binary' <<< "$("${runtime}" logs "${unmigrated}" 2>&1)"
+# Refusing startup must also leave the isolated fresh schema unchanged.
+test "$("${runtime}" exec "${database}" \
+    psql -X -At --set=ON_ERROR_STOP=1 --host=/tmp --username=postgres --dbname=unmigrated \
+    --command "SELECT count(*) FROM pg_tables WHERE schemaname = 'public';")" = "0"
 
 # An unreachable database must fail the migration rather than hang silently.
 "${runtime}" run --detach --name "${unreachable}" \
