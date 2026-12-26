@@ -17,7 +17,10 @@ inspectable security evidence.
 
 - Repository and image: `lakekeeper-ubi`
 - Planned image location: `ghcr.io/datopsis/lakekeeper-ubi`
-- Current Lakekeeper version: `0.13.9`
+- Current Lakekeeper version: `0.15.3`
+- Upgrading from 0.13.x: follow the [backup-first cold-upgrade procedure](docs/UPGRADE-0.15.md).
+  This release changes database schemas, authorization, views, S3 signing and
+  PostgreSQL CA trust. Do not replace a running 0.13.x image without migration.
 - Initial UBI major line: `9`
 - Tested catalog database: PostgreSQL 18 from
   [datopsis/postgresql-lakekeeper-ubi](https://github.com/datopsis/postgresql-lakekeeper-ubi)

@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 runtime="${CONTAINER_RUNTIME:-podman}"
 image="${IMAGE:-localhost/lakekeeper-ubi9:development}"
-expected_version="${LAKEKEEPER_VERSION:-0.13.9}"
+expected_version="${LAKEKEEPER_VERSION:-0.15.3}"
 postgres_image="${POSTGRES_IMAGE:-localhost/postgresql-lakekeeper-ubi:development}"
 
 repository_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,6 +17,7 @@ missing_key="${prefix}-missing-key"
 invalid_toggle="${prefix}-invalid-toggle"
 blank_key="${prefix}-blank-key"
 default_value_key="${prefix}-default-value-key"
+exact_default_key="${prefix}-exact-default-key"
 unmigrated="${prefix}-unmigrated"
 unreachable="${prefix}-unreachable"
 
@@ -44,7 +45,7 @@ source "${repository_root}/tests/lib/postgresql.sh"
 cleanup() {
     "${runtime}" rm --force \
         "${primary}" "${arbitrary}" "${default_key}" "${missing_key}" \
-        "${invalid_toggle}" "${blank_key}" "${default_value_key}" \
+        "${invalid_toggle}" "${blank_key}" "${default_value_key}" "${exact_default_key}" \
         "${unmigrated}" "${unreachable}" \
         "${database}" \
         >/dev/null 2>&1 || true
@@ -299,6 +300,19 @@ wait_for_exit "${blank_key}" 78
 wait_for_exit "${default_value_key}" 78
 grep -Fq 'publicly known upstream default' <<< \
     "$("${runtime}" logs "${default_value_key}" 2>&1)"
+
+# Reject the exact 0.15.3 upstream default, including its angle brackets.
+"${runtime}" run --detach --name "${exact_default_key}" \
+    --network "${network}" \
+    "${readonly_runtime_args[@]}" \
+    --cap-drop ALL \
+    --security-opt "${no_new_privileges}" \
+    --env "LAKEKEEPER__PG_DATABASE_URL_WRITE=${database_url}" \
+    --env "LAKEKEEPER__PG_ENCRYPTION_KEY=<This is unsafe, please set a proper key>" \
+    "${image}" serve >/dev/null
+wait_for_exit "${exact_default_key}" 78
+grep -Fq 'publicly known upstream default' <<< \
+    "$("${runtime}" logs "${exact_default_key}" 2>&1)"
 
 # An unreadable toggle fails closed rather than being ignored.
 "${runtime}" run --detach --name "${invalid_toggle}" \
