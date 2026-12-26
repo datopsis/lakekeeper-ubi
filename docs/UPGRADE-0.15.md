@@ -53,6 +53,9 @@ cold-upgrade rehearsal is an operator requirement, not claimed by fresh-database
 - S3 system identity access requires `assume-role-arn`, and role assumption
   requires `external-id`. These are distinct from STS vending with explicit
   warehouse credentials; preserve and qualify both configurations as applicable.
+- Drop requests default to purge. Unregister/re-register flows must send
+  `purgeRequested=false`; locations scheduled for purge stay reserved until the
+  task finishes (409 on premature reuse).
 - 0.15.2 remote signing requires `allow-object-tagging` for tagging requests,
   and refuses object-copy requests. Enable tagging explicitly only where needed.
 - Configured PostgreSQL root certificate files become the exclusive trust source

@@ -536,8 +536,9 @@ class Qualification:
             assert json.loads(stored['body'])['schemas'][0]['fields'][0]['name'] == 'id'
             # Unregister without purge, then register from object storage: the
             # latter forces Lakekeeper itself to GET and parse the metadata.
-            self.api('DELETE', self.catalog_path + '/namespaces/tls/tables/' + self.operation_name,
-                     expected=204)
+            assert self.operation_name and self.catalog_path.rsplit('/', 1)[-1]
+            self.api('DELETE', self.catalog_path + '/namespaces/tls/tables/' + self.operation_name
+                     + '?purgeRequested=false', expected=204)
             registered = self.api('POST', self.catalog_path + '/namespaces/tls/register',
                                   {'name': self.operation_name, 'metadata-location': location})
             assert registered['metadata']['schemas'][0]['fields'][0]['name'] == 'id'
