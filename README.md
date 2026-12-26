@@ -1,6 +1,6 @@
 # Lakekeeper on Red Hat UBI 9
 
-[![upstream advisories: 28](https://img.shields.io/badge/upstream_advisories-28-orange)](docs/RUSTSEC-UPSTREAM.md)
+[![upstream advisories: 5](https://img.shields.io/badge/upstream_advisories-5-orange)](docs/RUSTSEC-UPSTREAM.md)
 
 `lakekeeper-ubi` builds a security-oriented, rootless
 [Lakekeeper](https://github.com/lakekeeper/lakekeeper) container: an Apache

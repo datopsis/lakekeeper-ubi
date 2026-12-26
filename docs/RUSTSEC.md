@@ -1,6 +1,9 @@
-# RustSec gate and 0.13.9 upgrade
+# RustSec gate and upstream ownership
 
-The shipped release is 0.13.9, not 0.15.x. No Lakekeeper source is patched.
+The shipped release is 0.15.3, upgraded in #39. No Lakekeeper source is patched.
+The native release lock selects pin-project-lite 0.2.19. Current findings and
+counts are generated in [RUSTSEC-UPSTREAM.md](RUSTSEC-UPSTREAM.md); older
+0.13.x and candidate evaluations below are historical evidence.
 Trivy, Grype, the UBI installable-fix policy, required job names and runtime
 hardening remain unchanged. Under the owner decision dated 2026-12-14,
 our-fixable findings block; upstream-only findings from the hash-verified,
@@ -52,7 +55,7 @@ Historical 0.13.4 evidence is generated separately under
 `security-results/rustsec-historical/` from its pinned archive, source and lock.
 Its findings are historical reports, not admission decisions for the new image;
 failures to produce the evidence still fail the job. Only the current shipped
-0.13.9 inventory determines the new RustSec gate. The existing full-lock
+0.15.3 inventory determines the new RustSec gate. The existing full-lock
 Syft/Grype inventory remains report-only and retained as before.
 
 ## quick-xml exposure
@@ -150,7 +153,7 @@ qualification of 0.13.9.
 The report under [docs/evals](evals/lakekeeper-0.15.1.md) concerns an unshipped
 candidate, not a version upgrade. The explicit `--evaluate-0151` mode uses a
 separate pinned manifest and report directory. Its findings are report-only;
-errors still fail the step. The default shipped 0.13.9 gate is unchanged and
+errors still fail the step. The default shipped 0.15.3 gate is unchanged and
 enforces ownership and report freshness with no ignores. Candidate evidence cannot admit image bytes.
 
 
@@ -220,3 +223,20 @@ Downloads make at most three attempts with backoff for connection errors,
 timeouts, HTTP 429 and 5xx. Other HTTP errors and integrity failures stop
 immediately; every successful body is size-checked and SHA-256 checked before
 admission. HTTPS downgrades and certificate verification failures are rejected.
+
+## 0.15.3 native refresh (2026-12-26)
+
+Both native artifacts from run 51906405097 validate the 0.15.3 release lock and
+produce five distinct fixable upstream advisory IDs. No-patch findings stay
+outside the badge count. There are no unclassifiable findings. The native OS
+gates pass with no errors; the refreshed RPM resolver proposes no changes.
+Glibc 2.34-290.el9_9.3 is already pinned and shadow-utils is absent from both
+final-image RPM inventories. This does not assert that build-stage RPMs are
+absent or that all unfixed vulnerabilities are resolved.
+
+The pin-project-lite 0.2.17 blocker is removed: shipped selection now contains
+0.2.19 and cargo-audit does not report it yanked. However, both native audits
+report serde and serde_core 1.0.229 as yanked. Those shipped crates remain
+blocking under the independent yanked control, even though they are upstream
+owned. serde_derive 1.0.229 is separately reported in the build-only/unselected
+inventory. No upstream lock modification or exemption is applied.
