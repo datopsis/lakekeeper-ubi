@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+# Identify failed assertions without tracing commands or exposing credentials.
+trap 'printf "smoke assertion failed at line %s\n" "$LINENO" >&2' ERR
+
 runtime="${CONTAINER_RUNTIME:-podman}"
 image="${IMAGE:-localhost/lakekeeper-ubi9:development}"
 expected_version="${LAKEKEEPER_VERSION:-0.15.3}"
