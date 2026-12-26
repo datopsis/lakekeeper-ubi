@@ -2,6 +2,11 @@
 """CI-only acquisition: propose reviewed 0.15.3 pins without admitting them."""
 import base64
 import hashlib
+import io
+import sys
+import time
+import urllib.error
+import urllib.request
 import json
 from pathlib import Path
 import re
@@ -18,7 +23,44 @@ def api(path):
     return json.loads(subprocess.check_output(["gh", "api", "repos/lakekeeper/lakekeeper/" + path], text=True))
 
 
+def audit_inputs():
+    # Bootstrap a reviewable digest proposal only; these bytes never admit an image.
+    url = f"https://api.github.com/repos/lakekeeper/lakekeeper/tarball/{COMMIT}"
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as response:
+                data = response.read()
+                if response.headers.get("Content-Length"):
+                    assert len(data) == int(response.headers["Content-Length"])
+            break
+        except urllib.error.HTTPError as error:
+            if error.code != 429 and not 500 <= error.code <= 599:
+                raise
+            if attempt == 2:
+                raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if attempt == 2:
+                raise
+        time.sleep(2 ** attempt)
+    lock = json.loads(Path("artifacts/lakekeeper.lock.json").read_text())
+    with tarfile.open(fileobj=io.BytesIO(data)) as tar:
+        def member(suffix):
+            matches = [m for m in tar.getmembers() if m.name.endswith('/' + suffix)]
+            assert len(matches) == 1 and matches[0].isfile()
+            return tar.extractfile(matches[0]).read()
+        manifest = member("Cargo.lock")
+        assert hashlib.sha256(manifest).hexdigest() == lock["crateInventory"]["sha256"]
+        channel = tomllib.loads(member("rust-toolchain.toml").decode())["toolchain"]["channel"]
+        Path("upstream-release-workflow.txt").write_bytes(member(".github/workflows/release.yml"))
+    pins = dict(sourceArchiveUrl=url, sourceArchiveSha256=hashlib.sha256(data).hexdigest(),
+                sourceArchiveSizeBytes=len(data), toolchain=channel)
+    Path("rustsec-0.15.3.proposed.json").write_text(json.dumps(pins,indent=2)+"\n")
+
+
 def main():
+    if sys.argv[1:] == ["--audit-inputs"]:
+        audit_inputs()
+        return
     lock = json.loads(Path("artifacts/lakekeeper.lock.json").read_text())
     release = api("releases/tags/v0.15.3")
     assert api("git/ref/tags/v0.15.3")["object"] == dict(
