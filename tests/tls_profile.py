@@ -27,7 +27,7 @@ TLS_ERRORS = {
     'wrong-ca': r'UnknownIssuer|unknown issuer|certificate verify failed|unable to get local issuer',
     'wrong-root': r'UnknownIssuer|unknown issuer|certificate verify failed|unable to get local issuer',
     'missing-ca': r'UnknownIssuer|unknown issuer|No such file|not found',
-    'malformed-ca': r'UnknownIssuer|unknown issuer|no certificates|certificate.*PEM|invalid.*certificate',
+    'malformed-ca': r'UnknownIssuer|unknown issuer|no certificates|certificate.*PEM|invalid.*certificate|No certificate found in file: /trust/malformed\.crt',
     'wrong-san': r'NotValidForName|not valid for name|hostname mismatch|not valid for.*postgres',
     'expired': r'Expired|expired',
 }
